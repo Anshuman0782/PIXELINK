@@ -10,6 +10,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 #view{position:fixed;left:0;top:0;display:block;touch-action:none;outline-offset:-4px;opacity:0;transition:opacity .9s}
 #view.on{opacity:1}
 #view.near{cursor:grab}
+#app[data-mode=studio]:has(#view.near)::before{opacity:1;background:linear-gradient(#0a0706e8,#0a0706a0 60px,#0a070600 124px)}
 #view.near.moving,#view.moving{cursor:grabbing}
 #app{position:fixed;inset:0;pointer-events:none}
 #app>*{pointer-events:auto}

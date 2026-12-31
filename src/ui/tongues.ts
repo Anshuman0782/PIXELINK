@@ -58,7 +58,7 @@ export function tongues(studio: Studio, change: (p: Partial<Settings>, sync?: bo
     }, job.signal);
     if (run !== job) { if (lines) apply(); say(''); return; }
     run = null; apply(); paint();
-    if (failed) say(offline ? 'Some languages couldn’t be downloaded. Check the connection, then try again.' : `${failed} ${failed === 1 ? 'language' : 'languages'} couldn’t be translated. Try again, or type them yourself.`, undefined, true);
+    if (failed) say(offline ? 'Some languages couldn’t be downloaded. Check the connection, then try again.' : `${failed} ${failed === 1 ? 'language' : 'languages'} couldn’t be translated. Try again, or type ${failed === 1 ? 'it' : 'them'} yourself.`, undefined, true);
     else say('');
   }
 
@@ -118,7 +118,8 @@ export function tongues(studio: Studio, change: (p: Partial<Settings>, sync?: bo
 /** Says plainly what translating will cost before anything is downloaded. */
 export async function size(source: string, to: string[]): Promise<string> {
   try {
-    const n = await (await import('../translate/engine')).missingBytes(source, to);
-    return n ? `Translates on your device. Downloads free language files once, about ${megabytes(n)}.` : 'Translates on your device. The language files are already here.';
-  } catch { return navigator.onLine ? 'The language files can’t be reached right now. You can type translations yourself.' : 'You’re offline. Translating a new sentence needs a connection the first time.'; }
+    const { bytes, absent } = await (await import('../translate/engine')).missingBytes(source, to), rest = absent.length ? ` This site has no files for ${absent.map((c) => language(c).name).join(', ')}, so type ${absent.length > 1 ? 'those' : 'that one'} yourself.` : '';
+    if (absent.length === to.length) return rest.trim();
+    return (bytes ? `Translates on your device. Downloads free language files once, about ${megabytes(bytes)}.` : 'Translates on your device. The language files are already here.') + rest;
+  } catch { return navigator.onLine ? 'This site can’t translate new sentences right now. The ready lines work, and you can type translations yourself.' : 'You’re offline. Translating a new sentence needs a connection the first time.'; }
 }

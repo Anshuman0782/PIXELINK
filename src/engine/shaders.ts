@@ -153,7 +153,7 @@ void main(){
   vAtlas=box.xy+vec2(g.x,1.-g.y)*box.zw;
   vRect=vec4(box.xy-((kind==1.||kind==3.)?uEmojiPad:padUV), box.xy+box.zw+((kind==1.||kind==3.)?uEmojiPad:padUV));
   float sel=max(lang==uLangA?1.-uLangMix:0., lang==uLangB?uLangMix:0.), me=float(gl_InstanceID)==uPicked?uPickAmt:0.;
-  vShow=vec3((1.-uLit*(1.-sel)*.88)*(1.-.45*uPickAmt*(1.-step(.001,me))), uLit*sel, me); vTint=uTints[int(mod(lang,16.))]; vThin=1.-uInks[int(mod(lang,16.))];
+  vShow=vec3((1.-uLit*(1.-sel)*.88)*(1.-.34*uPickAmt*(1.-step(.001,me))), uLit*sel, me); vTint=uTints[int(mod(lang,16.))]; vThin=1.-uInks[int(mod(lang,16.))];
   vKind=kind; vHome=aHome.xy; vCentre=uvp;
   vPhoto=uvp+vec2(q.x/uAspect*.5,-q.y*.5)/max(scl,.05);
   vLod=log2(max(1.,aSize.y*2.*.5*float(textureSize(uMaps,0).y)*.7));

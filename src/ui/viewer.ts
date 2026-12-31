@@ -100,7 +100,7 @@ export function viewer(view: HTMLCanvasElement, studio: Studio, blocked: () => b
   function tap(e: PointerEvent) {
     const twice = e.timeStamp - last.at < 340 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 26;
     last = { x: e.clientX, y: e.clientY, at: twice ? 0 : e.timeStamp };
-    if (twice) { if (studio.zoom > MAX_ZOOM * 0.4) studio.fit(); else studio.zoomAt(e.clientX, e.clientY, 3); return; }
+    if (twice) { drop(); if (studio.zoom > MAX_ZOOM * 0.4) studio.fit(); else studio.zoomAt(e.clientX, e.clientY, 3); return; }
     if (studio.section === 'languages') { const f = studio.find(e.clientX, e.clientY, e.pointerType === 'mouse' ? 3 : 12); show(pinned && held?.index === f?.index ? null : f, true); }
     else if (studio.mode === 'rest') studio.burst(e.clientX, e.clientY);
   }

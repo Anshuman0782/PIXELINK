@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "node scripts/copy-runtime.mjs && vite",
     "build": "node scripts/copy-runtime.mjs && tsc --noEmit && vite build",
+    "models": "node scripts/get-models.mjs",
+    "build:online": "npm run models && npm run build",
     "preview": "vite preview"
   },
   "dependencies": {

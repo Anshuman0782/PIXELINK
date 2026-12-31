@@ -126,7 +126,7 @@ const intro = h('section', { class: 'intro' },
   introNote,
 );
 /** What the picture behind the first screen looks like in each section. */
-const showcase = (k: Section): Settings => (k === 'words' ? { ...DEFAULTS, text: introText.value, score: 'none', ending: 'loop', density: small.matches ? 0.55 : 0.7, duration: 14 } : { ...WORLD_DEFAULTS, score: 'none', ending: 'loop', density: small.matches ? 0.36 : 0.5, sequence: 'chorus', duration: 26, captions: false });
+const showcase = (k: Section): Settings => (k === 'words' ? { ...DEFAULTS, text: introText.value, score: 'none', ending: 'loop', density: small.matches ? 0.55 : 0.7, duration: 14 } : { ...WORLD_DEFAULTS, score: 'none', ending: 'loop', density: small.matches ? 0.36 : 0.5, sequence: 'arrival', duration: 20, captions: false });
 function paintSection() {
   const words = studio.section === 'words';
   app.dataset.section = studio.section;
@@ -134,7 +134,7 @@ function paintSection() {
   introLine.textContent = words ? 'Type something that matters, add a photo, and watch the letters become a face.' : 'Your line is translated and set in every script. Zoom in until you can read each word.';
   tabButtons[0].textContent = words ? 'Words' : 'Languages'; tabButtons[0].setAttribute('aria-controls', words ? 'page-words' : 'page-languages');
   pages[0].classList.remove('on'); pages[0] = words ? wordsPage : worldPage; if (page === 0) pages[0].classList.add('on');
-  filmButtons.forEach((b, i) => { b.hidden = !filmsNow().includes(SEQUENCES[i]); });
+  filmsEl.replaceChildren(...filmsNow().map((q) => filmButtons[SEQUENCES.indexOf(q)]));
   introCost(); place();
 }
 const filmsNow = () => (studio.section === 'words' ? WORD_FILMS : LANGUAGE_FILMS);
@@ -278,7 +278,8 @@ const lookPage = h('div', { class: 'page', role: 'tabpanel' },
 // ---------- panel: film ----------
 const filmCanvases = SEQUENCES.map(() => h('canvas', { width: 1, height: 1 }));
 const filmButtons = SEQUENCES.map((q, i) => h('button', { type: 'button', role: 'radio', onclick: () => { change({ sequence: q.id, duration: q.seconds }, true); setCompare(false); studio.play(0); } }, filmCanvases[i], h('div', {}, h('strong', {}, q.name), h('span', {}, q.line))));
-controls.push({ el: filmButtons[0], sync: () => filmButtons.forEach((b, i) => b.setAttribute('aria-checked', String(SEQUENCES[i].id === S().sequence))) });
+const filmsEl = h('div', { class: 'films', role: 'radiogroup', 'aria-label': 'Film' });
+controls.push({ el: filmsEl, sync: () => filmButtons.forEach((b, i) => b.setAttribute('aria-checked', String(SEQUENCES[i].id === S().sequence))) });
 const trackFile = h('input', { type: 'file', accept: 'audio/*,video/mp4', hidden: true, onchange: () => { const f = trackFile.files?.[0]; trackFile.value = ''; if (f) void addTrack(f); } });
 async function addTrack(f: File) {
   try { await studio.useTrack(f); commit(); refresh(); studio.play(0); } catch { say('This audio file couldn’t be read. Try an MP3, WAV or M4A.', undefined, true); }
@@ -290,7 +291,7 @@ const trackBox = h('div', { class: 'group' }, h('button', { class: 'quiet', type
 controls.push({ el: trackBox, sync: () => { trackBox.hidden = S().score !== 'upload'; trackName.textContent = studio.trackName; trackName.hidden = !studio.trackName; (trackBox.lastElementChild as HTMLElement).hidden = !studio.trackName; offsetInput.max = String(Math.max(1, Math.floor(studio.trackLength - 1))); offsetInput.value = String(studio.trackOffset); paintOffset(); } });
 const captionsToggle = h('div', { class: 'for-languages' }, use(toggle({ label: 'Show language names', get: () => S().captions, set: (v) => { change({ captions: v }); } })));
 const filmPage = h('div', { class: 'page', role: 'tabpanel' },
-  h('div', { class: 'films', role: 'radiogroup', 'aria-label': 'Film' }, ...filmButtons),
+  filmsEl,
   h('div', { class: 'group' },
     use(slider({ label: 'Length', min: 4, max: 30, step: 0.5, get: () => S().duration, set: (v) => change({ duration: v }), show: (v) => `${v} s`, reset: 11 })),
     num('camera', 'Camera movement', 0, 1.4, (v) => `${Math.round(v * 100)}%`, true), captionsToggle,
