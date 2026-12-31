@@ -30,7 +30,8 @@ This first copies the translation models into the site (`public/languages`, not 
 
 - Serve it over **https**. Browsers only allow video encoding on https or localhost.
 - No file is larger than 25 MB, so it fits Cloudflare Pages' limit.
-- If your host builds from git, set its build command to `npm run build:online` and its output folder to `dist`.
+- **Vercel** needs no settings: vercel.json already runs this build. Its free plan includes 100 GB of traffic a month, and a visitor who translates into all ten languages downloads about 240 MB once.
+- If another host builds from git, set its build command to `npm run build:online` and its output folder to `dist`.
 - `npm run models -- hi bn ta` picks the languages, `npm run models -- all` takes all 32. Plain `npm run build` skips the models: everything works except translating new sentences on the published site.
 - Opening `dist/index.html` by double-click won't work; browsers block it. Use `npm run preview` to check the build locally.
 
