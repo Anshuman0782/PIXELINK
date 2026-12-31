@@ -15,6 +15,8 @@ export interface Layout {
   ribbonLines: number; ribbonH: number;
   secretW: number; secretH: number;
   pupil: [number, number, number];
+  /** Which tile each entry shows, and how many languages there are. Only set when whole words are used. */
+  word?: Float32Array; langs?: number;
 }
 
 export const RIBBON_R = 1.5;

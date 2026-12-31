@@ -1,5 +1,6 @@
 import type { Look } from './engine/renderer';
 import type { Ending } from './engine/sequences';
+import { FIRST_LANGUAGES } from './translate/languages';
 
 export interface Settings extends Look {
   text: string; secret: string; caps: boolean; font: string;
@@ -8,6 +9,8 @@ export interface Settings extends Look {
   sequence: string; duration: number; ending: Ending; camera: number;
   score: string; volume: number; react: number;
   format: string; resolution: number; fps: number; container: 'mp4' | 'webm'; quality: number; shutter: boolean;
+  // languages
+  phrase: string; source: string; langs: string[]; lines: Record<string, string>; weave: boolean; captions: boolean;
 }
 
 export interface Style { id: string; name: string; patch: Partial<Settings> }
@@ -36,12 +39,17 @@ export const DEFAULTS: Settings = {
   sequence: 'constellation', duration: 11, ending: 'dissolve', camera: 1,
   score: 'drift', volume: 0.8, react: 0.6,
   format: '4:5', resolution: 1080, fps: 30, container: 'mp4', quality: 0.7, shutter: false,
+  phrase: '', source: 'en', langs: [], lines: {}, weave: false, captions: true, tongue: 0,
 };
+/** Where the languages section starts. */
+export const WORLD_DEFAULTS: Settings = { ...DEFAULTS, density: 0.5, faceDetail: 0.6, backdrop: 0.62, leading: 0.1, wordGap: 0.3, edge: 0.1, sequence: 'tour', duration: 20, langs: FIRST_LANGUAGES };
+export const wordsFor = (density: number) => Math.round((700 * Math.pow(22, density)) / 50) * 50;
 
 export const withStyle = (s: Settings, id: string): Settings => {
   const st = STYLES.find((x) => x.id === id) ?? STYLES[0];
   // The typed words, density and film settings stay; the look is replaced as a whole.
-  return { ...s, ...NEUTRAL, ...st.patch, style: st.id };
+  const spacing = s.langs.length ? { wordGap: s.wordGap, leading: s.leading, backdrop: Math.max(s.backdrop, st.patch.backdrop ?? 0), edge: s.edge } : {};
+  return { ...s, ...NEUTRAL, ...st.patch, ...spacing, style: st.id };
 };
 export const countFor = (density: number) => Math.round(2500 * Math.pow(24, density) / 100) * 100;
 export const FORMATS: Record<string, number> = { '9:16': 9 / 16, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 };

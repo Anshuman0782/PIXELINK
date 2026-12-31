@@ -22,6 +22,8 @@ const ICONS: Record<string, string> = {
   undo: '<path d="M8.500 5 4.500 9l4 4M5 9h8.500a5.500 5.500 0 0 1 0 11H9"/>',
   photo: '<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="m4 16.500 4.800-4.600 3.700 3.500 2.700-2.400 4.800 4"/><circle cx="15.500" cy="9.500" r="1.200"/>',
   full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  plus: '<path d="M12 5.500v13M5.500 12h13"/>', minus: '<path d="M5.500 12h13"/>',
+  sound: '<path d="M5 9.700v4.600h3.200L12.500 18V6L8.200 9.700z"/><path d="M15.700 9.200a4 4 0 0 1 0 5.600M18 6.800a7.400 7.400 0 0 1 0 10.400"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
 };
 export function icon(name: string): SVGElement {

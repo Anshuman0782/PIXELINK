@@ -9,11 +9,13 @@ uniform float uContrast, uExposure;
 float sat(float x){ return clamp(x,0.,1.); }
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 // When does this spot start moving? 0 = first, 1 = last.
+float gLang=.5; uniform float uLangs;
 float turn(int m, vec2 h, float ord, float r, float det){
   float d;
   if(m==0) return r;
   else if(m==1) d = length(h-uFocus)/2.1;
   else if(m==2) return ord;
+  else if(m==8) return sat((gLang+r*.6+ord*.25)/max(uLangs,1.));
   else if(m==3) d = .5-h.y*.5;
   else if(m==4) d = (h.x/uAspect+h.y)*.25+.5;
   else if(m==5) d = 1.-det*.75-.25*(1.-length(h-uFocus)/2.4);
@@ -31,7 +33,9 @@ float tone(float l){
 
 export const GLYPH_VERT = /* glsl */ `${COMMON}
 in vec3 position;
-in vec4 aHome, aSize, aUV, aRand, aInfo;
+in vec4 aHome, aSize, aUV, aRand, aInfo; in float aWord;
+uniform float uFloor, uForm, uLangA, uLangB, uLangMix, uLit, uPicked, uPickAmt, uFinePadUV; uniform vec3 uTints[16]; uniform float uInks[16]; uniform sampler2D uFine;
+flat out float vEase, vThin; flat out vec3 vTint; flat out vec3 vShow; flat out float vFine;
 uniform mat4 viewMatrix, projectionMatrix;
 uniform vec3 cameraPosition;
 uniform float uRelief, uSize, uPhase;
@@ -88,7 +92,7 @@ void field(int k, vec3 h, vec4 r, out vec3 p, out vec3 e, out float s){
   }
 }
 void main(){
-  vec4 r=aRand; float kind=aHome.w; bool secret=kind>1.5;
+  vec4 r=aRand; float lang=floor(aHome.w/4.+.01), kind=aHome.w-4.*lang; gLang=lang; bool secret=kind>1.5;
   vec3 h=vec3(aHome.xy, (aHome.z-.5)*uRelief);
   vec2 uvp=vec2(aHome.x/uAspect*.5+.5, .5-aHome.y*.5);
   vec4 maps=textureLod(uMaps, uvp, 0.);
@@ -133,6 +137,9 @@ void main(){
   coc=min(coc,uViewH*.06);
   float hpx=hs.y*2.*px;
   vBlur=coc/max(hpx,.5); vTiny=smoothstep(vec2(10.,2.6),vec2(3.,.9),vec2(hpx)); vFly=1.-life;
+  // Large prints and 4K films keep the tone of the small preview, though their words are big enough to read.
+  vTiny.x=max(vTiny.x,uFloor*.72*smoothstep(12.,4.,hpx*900./uViewH));
+  vEase=mix(1.,.3,smoothstep(40.,170.,hpx)); // large type needs no glow around it
   float padK = kind==1.||kind==3. ? uEmojiPad/aUV.w : uPad;
   float grow = padK*2.*hs.y + coc*1.6/px;
   vec2 q=position.xy*(hs+grow);
@@ -141,8 +148,12 @@ void main(){
 
   vLocal=q/(hs.y*2.);
   vec2 g=q/(hs*2.)+.5;                            // 0..1 across the advance box
-  vAtlas=aUV.xy+vec2(g.x,1.-g.y)*aUV.zw;
-  vRect=vec4(aUV.xy-((kind==1.||kind==3.)?uEmojiPad:uPadUV), aUV.xy+aUV.zw+((kind==1.||kind==3.)?uEmojiPad:uPadUV));
+  vec4 fine=texelFetch(uFine,ivec2(int(aWord+.5),0),0); vFine=fine.z>0.&&hpx>26.?1.:0.;
+  vec4 box=vFine>.5?fine:aUV; float padUV=vFine>.5?uFinePadUV:uPadUV;
+  vAtlas=box.xy+vec2(g.x,1.-g.y)*box.zw;
+  vRect=vec4(box.xy-((kind==1.||kind==3.)?uEmojiPad:padUV), box.xy+box.zw+((kind==1.||kind==3.)?uEmojiPad:padUV));
+  float sel=max(lang==uLangA?1.-uLangMix:0., lang==uLangB?uLangMix:0.), me=float(gl_InstanceID)==uPicked?uPickAmt:0.;
+  vShow=vec3((1.-uLit*(1.-sel)*.88)*(1.-.45*uPickAmt*(1.-step(.001,me))), uLit*sel, me); vTint=uTints[int(mod(lang,16.))]; vThin=1.-uInks[int(mod(lang,16.))];
   vKind=kind; vHome=aHome.xy; vCentre=uvp;
   vPhoto=uvp+vec2(q.x/uAspect*.5,-q.y*.5)/max(scl,.05);
   vLod=log2(max(1.,aSize.y*2.*.5*float(textureSize(uMaps,0).y)*.7));
@@ -158,13 +169,13 @@ void main(){
   if(uOutField==6) pres*=1.-smoothstep(.45,1.,p2);
   if(uOutField==5) pres*=1.-p2;
   // Letters right in front of the lens fade instead of filling the frame.
-  pres*=smoothstep(.02,.12,dist)*1.;
+  pres*=smoothstep(.02,.12,dist/min(1.,uFocusDist));
   if(secret) pres=uSecret; else pres*=1.-uSecret*exp(-pow(length(aHome.xy-uPupil.xy)/.034,4.));
   vPresence=pres/(1.+vBlur*vBlur*3.);
   vFlash=smoothstep(.55,.93,p1)*(1.-smoothstep(.93,1.,p1))+spin*.5;
 
-  vec3 n=normalize(vec3(-aSize.zw*uRelief*1.15,1.)), L=normalize(uLight-h), V=normalize(cameraPosition-h);
-  vLit=clamp(1.+(dot(n,L)-L.z)*1.5*uRelight*life,.12,1.9);
+  vec3 n=normalize(vec3(-aSize.zw*uForm*1.15,1.)), L=normalize(uLight-h), V=normalize(cameraPosition-h);
+  vLit=clamp(1.+(dot(n,L)-L.z)*1.5*uRelight*life,.12,mix(1.9,1.22,uFloor));
   vSpec=pow(max(0.,dot(n,normalize(L+V))),26.)*uRelight*life;
   if(vPresence<.004) gl_Position=vec4(2.,2.,2.,1.);
 }`;
@@ -184,20 +195,25 @@ vec3 inkColour(vec3 ph, float l, vec2 h){
 
 export const GLYPH_FRAG = /* glsl */ `${COMMON}${COLOUR}
 precision highp sampler2DArray;
-uniform sampler2DArray uSDF; uniform sampler2D uEmoji, uPhoto, uMaps;
+uniform sampler2DArray uSDF, uFineSDF; uniform float uFloor, uTintAmt, uFinePadUV; flat in float vEase, vThin; flat in vec3 vTint; flat in vec3 vShow; flat in float vFine; uniform sampler2D uEmoji, uPhoto, uMaps;
 uniform float uPadUV, uInk, uClarity, uWeight, uGlow, uTint, uHalo, uAlpha;
 uniform float uSweep, uSweepAmp; uniform vec3 uAccent;
 uniform vec3 uSplit; // x in pixels, enabled, side
 uniform float uRipple, uRippleAmp, uBeat;
 in vec2 vLocal, vAtlas, vHome, vPhoto; flat in vec4 vRect; flat in float vKind, vPresence, vBlur, vFlash, vLit, vSpec, vLod; flat in vec2 vCentre; flat in vec2 vTiny; flat in float vFly;
 out vec4 o;
+vec3 inked(vec3 ph,float l,vec2 h){ return mix(inkColour(ph,l,h), vTint*(.05+1.15*l), uTintAmt*(uLightMode>.5?.8:1.)); }
 void main(){
   if(uSplit.y>.5 && gl_FragCoord.x<uSplit.x) discard;
+  vec2 gx=dFdx(vAtlas), gy=dFdy(vAtlas); float pad=vFine>.5?uFinePadUV:uPadUV;
   bool emoji=vKind==1.||vKind==3., secret=vKind>1.5;
   vec3 pc=textureLod(uPhoto,vCentre,vLod).rgb, pf=textureLod(uPhoto,vPhoto,1.).rgb;
   vec4 mc=textureLod(uMaps,vCentre,vLod), mf=textureLod(uMaps,vPhoto,0.);
   vec3 ph=mix(pc,pf,uInk); vec2 m=mix(mc.rb,mf.rb,uInk);
   float raw=sat(m.x+(m.x-m.y)*uClarity), l=tone(raw)*vLit;
+
+  // Language portraits keep their words readable even where the photo is black.
+  if(uFloor>0.){ float lift=uFloor*(1.-vTiny.x)*(1.-smoothstep(0.,.35,l)); l+=lift*.17; ph+=mix(uAccent,vec3(1.),.3)*lift*.12; }
 
   vec2 inside=step(vRect.xy,vAtlas)*step(vAtlas,vRect.zw); float ok=inside.x*inside.y;
   float soft=sat(vBlur*1.3), disc=exp(-dot(vLocal,vLocal)*3.4/(1.+vBlur*vBlur*5.));
@@ -205,7 +221,7 @@ void main(){
   if(emoji){
     vec4 t=texture(uEmoji,vAtlas,vBlur*2.)*ok; a=t.a; vec3 e=t.rgb/max(t.a,.02);
     float ey=dot(e,vec3(.299,.587,.114));
-    vec3 k=inkColour(ph,l,vHome);
+    vec3 k=inked(ph,l,vHome);
     c=mix(e*mix(1.,.2+1.5*l,.85), k*(.6+1.05*ey), secret?0.:uTint)*uGain;
     a=mix(a,disc,soft); c=mix(c,k,soft*.6);
     if(secret) c=e;
@@ -214,23 +230,24 @@ void main(){
     float want=uLightMode>.5 ? 1.-sat(l) : sat(l);
     float w=secret?1.2:2.*sat(uWeight+(1.-uWeight)*smoothstep(.02,.8,want));
     float k=min(floor(w),1.), f=w-k;
-    float d=mix(texture(uSDF,vec3(vAtlas,k)).r, texture(uSDF,vec3(vAtlas,k+1.)).r, f);
+    float d=vFine>.5 ? mix(textureGrad(uFineSDF,vec3(vAtlas,k),gx,gy).r, textureGrad(uFineSDF,vec3(vAtlas,k+1.),gx,gy).r, f)
+      : mix(textureGrad(uSDF,vec3(vAtlas,k),gx,gy).r, textureGrad(uSDF,vec3(vAtlas,k+1.),gx,gy).r, f);
     float aa=clamp(fwidth(d)*.75,.004,.5)+vBlur*.35;
-    a=smoothstep(.5-aa,.5+aa,d)*ok; halo=(uHalo+vTiny.x*.45)*smoothstep(.04,.5,d)*ok*(1.-soft); a=mix(a,disc*.8,soft);
+    a=smoothstep(.5-aa,.5+aa,d)*ok; halo=(uHalo*vEase+vTiny.x*.45)*smoothstep(.04,.5,d)*ok*(1.-soft); a=mix(a,disc*.8,soft);
     float cover=mix(.20,.56,w*.5);
     if(uLightMode>.5){
-      c=inkColour(ph*.86,l,vHome); float ink=sat(want*uGain*.62/cover); a*=ink; halo*=ink*want*.8;
+      c=inked(ph*.86,l,vHome); float ink=sat(want*uGain*.62/cover); a*=ink; halo*=ink*want*.8;
     } else {
-      c=inkColour(ph,l,vHome)*uGain*mix(.62/cover,1.,.35)*(1.+.22*vTiny.x);
+      c=inked(ph,l,vHome)*uGain*mix(.62/cover,1.,.35)*(1.+.22*vTiny.x)*(1.+uFloor*vThin*.55);
     }
     // Too bright for the screen: hold the hue and let only a little spill into glow.
     float mx=max(c.r,max(c.g,c.b)); if(mx>.55) c*=(.55+.5*(1.-exp(-(mx-.55)/.5)))/mx;
-    c=mix(c,inkColour(ph,max(l,.5),vHome)*1.1,vFly*.75*(1.-uLightMode)); // letters in flight stay visible
+    c=mix(c,inked(ph,max(l,.5),vHome)*1.1,vFly*.75*(1.-uLightMode)); // letters in flight stay visible
     // Too small to resolve on screen: draw the tone the letter stands for.
-    float tiny=vTiny.y*(1.-soft); vec3 even=inkColour(ph,l,vHome);
+    float tiny=vTiny.y*(1.-soft); vec3 even=inked(ph,l,vHome);
     // Small letters get a backing in their own tone, so a face keeps its brightness at every size.
-    vec2 cell=smoothstep(vRect.xy+uPadUV*.6,vRect.xy+uPadUV*1.1,vAtlas)*smoothstep(vRect.zw-uPadUV*.6,vRect.zw-uPadUV*1.1,vAtlas);
-    fill=secret?0.:(vTiny.x*.2+vTiny.x*vTiny.x*.18)*max(smoothstep(.02,.3,d),.85*cell.x*cell.y)*ok*(1.-soft)*(1.-vFly)*(uLightMode>.5?want*.7:1.); c=mix(c,even*(uLightMode>.5?1.:.98),tiny); a=mix(a,(uLightMode>.5?sat(want*.9):.86)*ok,tiny); halo*=1.-tiny;
+    vec2 cell=smoothstep(vRect.xy+pad*.6,vRect.xy+pad*1.1,vAtlas)*(1.-smoothstep(vRect.zw-pad*1.1,vRect.zw-pad*.6,vAtlas));
+    fill=secret?0.:(vTiny.x*.2+vTiny.x*vTiny.x*.18+uFloor*vTiny.x*(.1+.5*vThin))*max(smoothstep(.02,.3,d),.85*cell.x*cell.y)*ok*(1.-soft)*(1.-vFly)*(uLightMode>.5?want*.7:1.); c=mix(c,even*(uLightMode>.5?1.:.98),tiny); a=mix(a,(uLightMode>.5?sat(want*.9):.86)*ok,tiny); halo*=1.-tiny;
     if(secret) c=mix(uAccent,vec3(1.),.75)*1.25;
   }
   float s=dot(vHome,vec2(.86,.5))-uSweep, sw=exp(-s*s*22.)*uSweepAmp;
@@ -240,6 +257,9 @@ void main(){
     float up=(uLightMode>.5?0.:1.)*mix(1.,.38,vTiny.x);
     c+=up*(hot*(sw*(.25+1.6*l)+vFlash*uGlow*1.5)+mix(vec3(1.),uAccent,.35)*vSpec*(.12+.9*l)*1.1+c*uBeat*.45);
   }
+  // Languages take turns in the light, and the word under the pointer stands out.
+  if(uLightMode>.5){ a*=vShow.x; halo*=vShow.x; fill*=vShow.x; c=mix(c,uAccent,vShow.z*.85); }
+  else { c*=vShow.x*(1.+vShow.y*.3); c=mix(c,max(c*1.5,mix(uAccent,vec3(1.),.55)*.95),vShow.z*.9); }
   a=max(a+halo*(1.-a)*.62, a+fill*(1.-a)); a*=sat(vPresence)*uAlpha;
   if(a<.003) discard;
   o=vec4(c*a,a);
@@ -322,3 +342,11 @@ void main(){
   if(uGateDim>0.){ vec2 e=abs(c)-.5; vec2 pe=e*uGate.zw*uOutPx; float d=max(pe.x,pe.y); col*=1.-uGateDim*smoothstep(-.5,.5,d); }
   o=vec4(clamp(col,0.,1.),1.);
 }`;
+
+/** Lower third of a film. It rises into place behind a soft shade, so it reads on any picture. */
+export const CAPTION_VERT = /* glsl */ `in vec3 position; uniform vec4 uBox; out vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(uBox.xy+vUv*uBox.zw,0.,1.); }`;
+export const CAPTION_FRAG = /* glsl */ `
+precision highp float; uniform sampler2D tex; uniform float uA,uT; uniform vec3 uShade; in vec2 vUv; out vec4 o;
+void main(){ float e=1.-pow(1.-clamp(uT,0.,1.),3.); vec2 q=vec2(vUv.x,1.-vUv.y-(1.-e)*.12);
+  float wipe=smoothstep(0.,.18,e*1.2-vUv.x*.9), y=vUv.y; vec4 t=q.y>=0.&&q.y<=1.?texture(tex,q):vec4(0.); t*=wipe*uA;
+  float s=pow(1.-y,1.15)*.9*uA*mix(1.,smoothstep(1.1,.35,vUv.x),.55); o=t+vec4(uShade*s,s)*(1.-t.a); }`;

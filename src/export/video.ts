@@ -7,6 +7,8 @@ export interface VideoJob {
   width: number; height: number; fps: number; duration: number; container: 'mp4' | 'webm'; quality: number; shutter: boolean;
   audio: AudioBuffer | null; volume: number;
   shot: (t: number) => Shot;
+  /** Gets anything the next few frames need ready, so no frame is drawn early. */
+  ready?: (shots: Shot[]) => Promise<void>;
 }
 export interface VideoResult { blob: Blob; ext: string; codec: string; silent: boolean }
 export const videoSupported = () => typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
@@ -48,6 +50,7 @@ export async function exportVideo(r: Renderer, job: VideoJob, signal: AbortSigna
     for (let i = 0; i < total; i++) {
       if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
       const t = i / fps;
+      if (job.ready && i % 8 === 0) await job.ready([0, 3, 6, 9].map((k) => job.shot(Math.min(duration, t + k / fps))));
       // A 180-degree shutter: several moments spread over half the frame's time.
       const shots = job.shutter ? Array.from({ length: 6 }, (_, k) => job.shot(Math.min(duration, t + ((k - 2.5) / 6) * (0.5 / fps)))) : [job.shot(t)];
       r.frame(shots, width, height, gate, { seed: i * 7 });
